@@ -24,9 +24,13 @@ export default function handler(req: NextApiRequest, res: NextApiResponse<Data>)
 
 async function getProductBySlug(req: NextApiRequest, res: NextApiResponse<Data>) {
 
-    await db.connect();
     const { slug } = req.query;
-    const product = await Product.findOne({ slug }).lean();
+    if (typeof slug !== 'string' || slug.length === 0) {
+        return res.status(400).json({ message: 'Slug del producto no válido' });
+    }
+
+    await db.connect();
+    const product = await Product.findOne({ slug: { $eq: slug } }).lean();
     await db.disconnect();
 
     if( !product ) {

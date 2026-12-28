@@ -31,21 +31,21 @@ export default function handler(req: NextApiRequest, res: NextApiResponse<Data>)
 
 const registerUser = async(req: NextApiRequest, res: NextApiResponse<Data>) => {
     
-    const { email = '', password = '', name = '' } = req.body as { email: string, password: string, name: string };
+    const { email = '', password = '', name = '' } = (req.body ?? {});
 
-    if ( password.length < 6 ) {
+    if ( typeof password !== 'string' || password.length < 6 ) {
         return res.status(400).json({
             message: 'La contraseña debe de ser de 6 caracteres'
         });
     }
 
-    if ( name.length < 2 ) {
+    if ( typeof name !== 'string' || name.length < 2 ) {
         return res.status(400).json({
             message: 'El nombre debe de ser de 2 caracteres'
         });
     }
     
-    if ( !validations.isValidEmail( email ) ) {
+    if ( typeof email !== 'string' || !validations.isValidEmail( email ) ) {
         return res.status(400).json({
             message: 'El correo no tiene formato de correo'
         });
@@ -53,7 +53,7 @@ const registerUser = async(req: NextApiRequest, res: NextApiResponse<Data>) => {
     
     
     await db.connect();
-    const user = await User.findOne({ email });
+    const user = await User.findOne({ email: { $eq: email } });
 
     if ( user ) {
         return res.status(400).json({
