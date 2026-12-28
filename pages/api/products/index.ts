@@ -26,8 +26,11 @@ const getProducts = async(req: NextApiRequest, res: NextApiResponse<Data>) => {
 
     let condition = {};
 
-    if ( gender !== 'all' && SHOP_CONSTANTS.validGenders.includes(`${gender}`) ) {
-        condition = { gender };
+    if (typeof gender !== 'string') {
+        return res.status(400).json({ message: 'Género no válido' });
+    }
+    if (gender !== 'all' && SHOP_CONSTANTS.validGenders.includes(gender)) {
+        condition = { gender: { $eq: gender } };
     }
 
     await db.connect();

@@ -31,10 +31,13 @@ export default function handler(req: NextApiRequest, res: NextApiResponse<Data>)
 
 const loginUser = async(req: NextApiRequest, res: NextApiResponse<Data>) => {
     
-    const { email = '', password = ''  } = req.body;
+    const { email = '', password = ''  } = req.body ?? {};
+    if (typeof email !== 'string' || email.length === 0 || typeof password !== 'string') {
+        return res.status(400).json({ message: 'Correo o contraseña no válidos' });
+    }
 
     await db.connect();
-    const user = await User.findOne({ email });
+    const user = await User.findOne({ email: { $eq: email } });
     await db.disconnect();
 
     if ( !user ) {
