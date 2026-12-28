@@ -137,7 +137,7 @@ const ProductAdminPage:FC<Props> = ({ product }) => {
 
             console.log({data});
             if ( !form._id ) {
-                router.replace(`/admin/products/${ form.slug }`);
+                router.replace(`/admin/products/${ encodeURIComponent(form.slug) }`);
             } else {
                 setIsSaving(false)
             }
