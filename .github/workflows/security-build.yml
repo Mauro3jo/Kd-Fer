@@ -69,6 +69,10 @@ jobs:
         env:
           KDFER_TEST_MONGO_PORT: '9'
         run: node -r ./scripts/qa-network-guard.cjs tests/routing-security.test.cjs
+      - name: Test legacy JWT compatibility and fail-closed validation
+        env:
+          KDFER_TEST_MONGO_PORT: '9'
+        run: node -r ./scripts/qa-network-guard.cjs tests/legacy-jwt-security.test.cjs
       - name: Test real Axios Node adapter without outbound traffic
         run: node tests/axios-adapters.test.cjs
       - name: Test real MongoDB persistence with synthetic fixtures only

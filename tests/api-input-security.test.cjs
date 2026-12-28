@@ -66,7 +66,8 @@ Module._load = function (request, parent, isMain) {
             return { db: { async connect() { events.push(['db.connect']); }, async disconnect() { events.push(['db.disconnect']); } },
                 SHOP_CONSTANTS: { validGenders: ['men', 'women', 'kid', 'unisex'] } };
         case '../../../models': return { User, Product };
-        case '../../../utils': return { validations, jwt: { signToken: () => 'synthetic-token' } };
+        case '../../../utils': return { validations };
+        case '../../../utils/jwt': return { signToken: () => 'synthetic-token' };
         case 'bcryptjs': return { compareSync: input => input === 'correct-password', hashSync: () => 'fixture-hash' };
         case 'cloudinary':
             return { v2: { config() {}, uploader: { async destroy(id) { events.push(['cloudinary.destroy', id]); } } } };

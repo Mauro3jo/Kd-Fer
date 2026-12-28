@@ -3,7 +3,8 @@ import bcrypt from 'bcryptjs';
 
 import { db } from '../../../database';
 import { User } from '../../../models';
-import { jwt, validations } from '../../../utils';
+import * as jwt from '../../../utils/jwt';
+import { validations } from '../../../utils';
 
 type Data = 
 | { message: string }
