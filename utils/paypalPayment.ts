@@ -25,9 +25,11 @@ type PayPalConfig = {
     secret?: string;
 };
 
+// PayPal's current REST hosts are api-m; accept the official legacy
+// aliases in configuration only, and always call the canonical host.
 const PAYPAL_ORIGINS = [
-    'https://api-m.paypal.com',
-    'https://api-m.sandbox.paypal.com',
+    { canonical: 'https://api-m.paypal.com', aliases: ['https://api-m.paypal.com', 'https://api.paypal.com'] },
+    { canonical: 'https://api-m.sandbox.paypal.com', aliases: ['https://api-m.sandbox.paypal.com', 'https://api.sandbox.paypal.com'] },
 ] as const;
 const OAUTH_PATH = '/v1/oauth2/token';
 const ORDERS_PATH = '/v2/checkout/orders';
@@ -41,13 +43,14 @@ export const isPayPalOrderId = (value: unknown): value is string =>
     typeof value === 'string' && /^[A-Z0-9]{1,36}$/.test(value);
 
 export const trustedPayPalOrigin = (config: PayPalConfig): string => {
-    // Match complete configured endpoints against fixed official destinations.
-    const origin = PAYPAL_ORIGINS.find(value =>
-        config.oauthUrl === value + OAUTH_PATH &&
-        config.ordersUrl === value + ORDERS_PATH
+    // Match complete endpoints (never parse arbitrary hosts); both must belong
+    // to the same environment. The orders collection may end with one slash.
+    const environment = PAYPAL_ORIGINS.find(({ aliases }) =>
+        aliases.some(value => config.oauthUrl === value + OAUTH_PATH) &&
+        aliases.some(value => config.ordersUrl === value + ORDERS_PATH || config.ordersUrl === value + ORDERS_PATH + '/')
     );
-    if (!origin) throw new Error('Invalid PayPal endpoint configuration');
-    return origin;
+    if (!environment) throw new Error('Invalid PayPal endpoint configuration');
+    return environment.canonical;
 };
 
 export async function fetchPayPalOrder(
