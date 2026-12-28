@@ -10,6 +10,7 @@ import { useForm } from 'react-hook-form';
 import { AuthLayout } from '../../components/layouts'
 import { validations } from '../../utils';
 import { useRouter } from 'next/router';
+import { safeReturnPath } from '../../utils/returnPath';
 
 
 type FormData = {
@@ -115,7 +116,7 @@ const LoginPage = () => {
 
                         <Grid item xs={12} display='flex' justifyContent='end'>
                             <NextLink 
-                                href={ router.query.p ? `/auth/register?p=${ encodeURIComponent(router.query.p.toString()) }`: '/auth/register' }
+                                href={ router.query.p ? `/auth/register?p=${ encodeURIComponent(safeReturnPath(router.query.p)) }`: '/auth/register' }
                                 passHref>
                                 <Link underline='always'>
                                     ¿No tienes cuenta?
@@ -172,7 +173,7 @@ export const getServerSideProps: GetServerSideProps = async ({ req, query }) => 
     if ( session ) {
         return {
             redirect: {
-                destination: p.toString(),
+                destination: safeReturnPath(p),
                 permanent: false
             }
         }

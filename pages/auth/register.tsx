@@ -12,6 +12,7 @@ import { ErrorOutline } from '@mui/icons-material';
 import { AuthContext } from '../../context';
 import { AuthLayout } from '../../components/layouts'
 import { validations } from '../../utils';
+import { safeReturnPath } from '../../utils/returnPath';
 
 
 type FormData = {
@@ -124,7 +125,7 @@ const RegisterPage = () => {
 
                         <Grid item xs={12} display='flex' justifyContent='end'>
                             <NextLink 
-                                href={ router.query.p ? `/auth/login?p=${ encodeURIComponent(router.query.p.toString()) }`: '/auth/login' }
+                                href={ router.query.p ? `/auth/login?p=${ encodeURIComponent(safeReturnPath(router.query.p)) }`: '/auth/login' }
                                 passHref
                             >
                                 <Link underline='always'>
@@ -151,7 +152,7 @@ export const getServerSideProps: GetServerSideProps = async ({ req, query }) => 
     if ( session ) {
         return {
             redirect: {
-                destination: p.toString(),
+                destination: safeReturnPath(p),
                 permanent: false
             }
         }

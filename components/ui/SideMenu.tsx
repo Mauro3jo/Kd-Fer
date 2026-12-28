@@ -5,6 +5,7 @@ import { AccountCircleOutlined, AdminPanelSettings, CategoryOutlined, Confirmati
 
 import { UiContext, AuthContext } from '../../context';
 import { useRouter } from 'next/router';
+import { safeReturnPath } from '../../utils/returnPath';
 
 
 export const SideMenu = () => {
@@ -101,7 +102,7 @@ export const SideMenu = () => {
                     : (
                         <ListItem 
                             button
-                            onClick={ () => navigateTo(`/auth/login?p=${ encodeURIComponent(router.asPath) }`) }
+                            onClick={ () => navigateTo(`/auth/login?p=${ encodeURIComponent(safeReturnPath(router.asPath)) }`) }
                         >
                             <ListItemIcon>
                                 <VpnKeyOutlined/>
