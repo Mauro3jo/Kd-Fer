@@ -134,7 +134,7 @@ async function run() {
     assert.equal((await call(adminProducts, 'POST', { token: admin, body: catalog })).code, 400);
     assert.equal((await call(adminProducts, 'POST', { token: admin, body: { ...catalog, slug: 'invalid-null', gender: null } })).code, 400);
     assert.equal((await call(adminProducts, 'PUT', { token: admin, body: { ...catalog, _id: '123456789012' } })).code, 400);
-    const updated = await call(adminProducts, 'PUT', { token: admin, body: { ...catalog, _id: productId, price: 100 } }); assert.equal(updated.code, 200);
+    const updated = await call(adminProducts, 'PUT', { token: admin, body: { ...catalog, _id: productId.toUpperCase(), price: 100 } }); assert.equal(updated.code, 200);
     const second = await call(adminProducts, 'POST', { token: admin, body: { ...catalog, slug: 'synthetic-beta-shirt', title: 'Synthetic Beta Shirt', tags: ['synthetic-beta'], gender: 'women', inStock: 0 } });
     assert.equal(second.code, 201); assert.equal(cloudinaryCalls, 0);
   });
@@ -149,7 +149,7 @@ async function run() {
     const adminList = await call(adminProducts, 'GET', { token: admin }); assert.deepEqual(adminList.data.map(x => x.slug), ['synthetic-alpha-shirt', 'synthetic-beta-shirt']);
   });
   await check('admin roles and user save preserve fields/permissions', async () => {
-    const body = { userId: oauthId, role: 'SEO' };
+    const body = { userId: oauthId.toUpperCase(), role: 'SEO' };
     assert.equal((await call(adminUsers, 'PUT', { token: clientToken, body })).code, 401);
     assert.equal((await call(adminUsers, 'PUT', { token: admin, body: { ...body, role: 'invalid' } })).code, 400);
     assert.equal((await call(adminUsers, 'PUT', { token: admin, body: { ...body, userId: '123456789012' } })).code, 400);

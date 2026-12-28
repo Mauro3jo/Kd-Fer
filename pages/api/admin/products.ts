@@ -1,6 +1,5 @@
 import type { NextApiRequest, NextApiResponse } from 'next'
 import { canAccessAdminApi } from '../../../utils/serverAuth'
-import { Types } from 'mongoose';
 
 import { v2 as cloudinary } from 'cloudinary';
 cloudinary.config( process.env.CLOUDINARY_URL || '' );
@@ -127,7 +126,7 @@ const updateProduct = async(req: NextApiRequest, res: NextApiResponse<Data>) => 
     try {
         
         await db.connect();
-        const product = await Product.findOne({ _id: { $eq: new Types.ObjectId(_id) } });
+        const product = await Product.findOne({ _id: { $eq: _id } });
         if ( !product ) {
             await db.disconnect();
             return res.status(400).json({ message: 'No existe un producto con ese ID' });
