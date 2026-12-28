@@ -45,6 +45,7 @@ function load(file, overrides = {}) {
   function fixtureRequire(id) {
     if (Object.prototype.hasOwnProperty.call(overrides, id)) return overrides[id];
     if (Object.prototype.hasOwnProperty.call(defaults, id)) return defaults[id];
+    if (id === '../../utils/returnPath') return load('utils/returnPath.ts');
     throw new Error('Unexpected dependency in isolated routing test: ' + id);
   }
   const fn = vm.runInThisContext('(function(require,module,exports,console,alert){\n' + outputText + '\n})', { filename: file });
@@ -212,6 +213,67 @@ async function run() {
     router.query = {};
     assert.equal(find(login.default(), node => node.type === 'NextLink').props.href, '/auth/register');
     assert.equal(find(register.default(), node => node.type === 'NextLink').props.href, '/auth/login');
+  });
+  const validReturns = [
+    '/', '/cart', '/checkout/address',
+    '/orders/history?paid=1#detalle',
+    '/search/caf%C3%A9%20azul?sort=precio&stock=1#detalle',
+    '/search/café?filtro=rojo#niño',
+    '/search/caf%C3%A9%2Fni%C3%B1o%3Fx%3D1%23talle%2650%25?source=https%3A%2F%2Fexample.invalid#talle',
+    '/search/%5C%2F%25', '/cart?', '/cart#',
+  ];
+  const invalidReturns = [
+    undefined, null, 42, [], ['/cart'], ['/cart', '/orders/history'],
+    '', 'cart', 'https://other.invalid/return', '//other.invalid/return',
+    '/\\other.invalid', '/\t/other.invalid', '/a\r\nb',
+    '/a/..//other.invalid', '/%2fother.invalid', '/%252fother.invalid',
+    '/%255cother.invalid', '/%25%32%66other.invalid', '/%0a/other.invalid',
+    '/%2e%2e/%2fother.invalid', '/search/%ZZ',
+    '/%0a/internal.invalid/path', '/search/%00', '/a\u0085b',
+    '/auth/login?p=%2Fcart', '/auth/register#form', '/%61uth/login/',
+  ];
+  const returnCases = validReturns.map(value => [value, value]).concat(invalidReturns.map(value => [value, '/']));
+  const returnRouter = { query: {} };
+  let session = { user: 'synthetic' };
+  const returnOverrides = {
+    'next/router': { useRouter: () => returnRouter },
+    'next-auth/react': { getSession: async () => session },
+  };
+  for (const [file, otherPage] of [
+    ['pages/auth/login.tsx', '/auth/register'],
+    ['pages/auth/register.tsx', '/auth/login'],
+  ]) {
+    const page = load(file, returnOverrides);
+    for (const [value, expected] of returnCases) {
+      await check(file + ' safe return ' + JSON.stringify(value), async () => {
+        returnRouter.query = value === undefined ? {} : { p: value };
+        const result = await page.getServerSideProps({ req: {}, query: returnRouter.query });
+        assert.deepEqual(result, { redirect: { destination: expected, permanent: false } });
+        assert.equal(new URL(result.redirect.destination, origin).origin, origin);
+        const target = new URL(find(page.default(), node => node.type === 'NextLink').props.href, origin);
+        assert.equal(target.origin, origin);
+        assert.equal(target.pathname, otherPage);
+        assert.equal(target.searchParams.get('p'), value ? expected : null);
+      });
+    }
+    await check(file + ' unauthenticated visitor still sees form', async () => {
+      session = null;
+      returnRouter.query = { p: 'https://other.invalid/return' };
+      try {
+        assert.deepEqual(await page.getServerSideProps({ req: {}, query: returnRouter.query }), { props: {} });
+        const target = new URL(find(page.default(), node => node.type === 'NextLink').props.href, origin);
+        assert.equal(target.pathname, otherPage);
+        assert.equal(target.searchParams.get('p'), '/');
+      } finally { session = { user: 'synthetic' }; }
+    });
+  }
+  await check('SideMenu login uses safe fallback for an invalid current route', () => {
+    const fixture = searchFixture('', true, false, '//other.invalid/return');
+    menuItem(load('components/ui/SideMenu.tsx', fixture.overrides).SideMenu(), 'Ingresar').onClick();
+    assert.equal(fixture.events[0], 'toggle');
+    const target = new URL(fixture.events[1], origin);
+    assert.equal(target.pathname, '/auth/login');
+    assert.equal(target.searchParams.get('p'), '/');
   });
   console.log('Routing regression: ' + passed + ' passed, ' + failed + ' failed');
   if (failed) process.exitCode = 1;
