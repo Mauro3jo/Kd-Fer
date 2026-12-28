@@ -1,3 +1,4 @@
+import { adminPageProps } from '../../utils/serverAuth';
 import { useState, useEffect } from 'react';
 import { PeopleOutline } from '@mui/icons-material'
 import useSWR from 'swr';
@@ -105,5 +106,7 @@ const UsersPage = () => {
     </AdminLayout>
   )
 }
+
+export const getServerSideProps = adminPageProps('/admin/users');
 
 export default UsersPage

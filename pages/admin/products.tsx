@@ -1,3 +1,4 @@
+import { adminPageProps } from '../../utils/serverAuth';
 import NextLink from 'next/link';
 import { AddOutlined, CategoryOutlined } from '@mui/icons-material';
 import { Box, Button, CardMedia, Grid, Link } from '@mui/material'
@@ -88,5 +89,7 @@ const ProductsPage = () => {
     </AdminLayout>
   )
 }
+
+export const getServerSideProps = adminPageProps('/admin/products');
 
 export default ProductsPage;

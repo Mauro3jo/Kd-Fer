@@ -1,3 +1,4 @@
+import { adminPageProps } from '../../utils/serverAuth';
 import { useState, useEffect } from 'react';
 import useSWR from 'swr';
 import { AttachMoneyOutlined, CreditCardOffOutlined, CreditCardOutlined, DashboardOutlined, GroupOutlined, CategoryOutlined, CancelPresentationOutlined, ProductionQuantityLimitsOutlined, AccessTimeOutlined } from '@mui/icons-material';
@@ -111,5 +112,7 @@ const DashboardPage = () => {
     </AdminLayout>
   )
 }
+
+export const getServerSideProps = adminPageProps('/admin');
 
 export default DashboardPage

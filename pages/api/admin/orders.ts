@@ -1,4 +1,5 @@
 import type { NextApiRequest, NextApiResponse } from 'next'
+import { canAccessAdminApi } from '../../../utils/serverAuth'
 import { db } from '../../../database';
 import { Order } from '../../../models';
 import { IOrder } from '../../../interfaces';
@@ -7,7 +8,8 @@ type Data =
 | { message: string } 
 |   IOrder[]
 
-export default function handler(req: NextApiRequest, res: NextApiResponse<Data>) {
+export default async function handler(req: NextApiRequest, res: NextApiResponse<Data>) {
+    if (!(await canAccessAdminApi(req))) return res.status(401).json({ message: 'No autorizado' });
     
     switch( req.method ) {
 

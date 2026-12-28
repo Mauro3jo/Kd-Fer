@@ -34,6 +34,6 @@ jobs:
       - name: Install locked dependencies without lifecycle scripts
         run: npm exec --yes --package=yarn@1.22.22 -- yarn install --frozen-lockfile --ignore-scripts --non-interactive
       - name: Lint affected API handlers
-        run: node node_modules/eslint/bin/eslint.js pages/api/user/login.ts pages/api/user/register.ts pages/api/products/index.ts 'pages/api/products/[slug].ts' pages/api/admin/users.ts pages/api/admin/products.ts
+        run: node node_modules/eslint/bin/eslint.js pages/api/user/login.ts pages/api/user/register.ts pages/api/products/index.ts 'pages/api/products/[slug].ts' pages/api/admin/users.ts pages/api/admin/products.ts pages/api/admin/dashboard.ts pages/api/admin/orders.ts pages/api/admin/upload.ts utils/serverAuth.ts
       - name: Test input validation using mocked database and cloud services
         run: node tests/api-input-security.test.cjs

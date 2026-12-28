@@ -1,3 +1,4 @@
+import { adminDetailPath, adminPageRedirect } from '../../../utils/serverAuth';
 import { ChangeEvent, FC, useEffect, useRef, useState } from 'react';
 import { GetServerSideProps } from 'next'
 import { useRouter } from 'next/router';
@@ -331,9 +332,11 @@ const ProductAdminPage:FC<Props> = ({ product }) => {
 // - Only if you need to pre-render a page whose data must be fetched at request time
 
 
-export const getServerSideProps: GetServerSideProps = async ({ query }) => {
+export const getServerSideProps: GetServerSideProps = async ({ req, query }) => {
     
     const { slug = ''} = query;
+    const authRedirect = await adminPageRedirect(req, adminDetailPath('/admin/products', slug));
+    if (authRedirect) return authRedirect;
     
     let product: IProduct | null;
 

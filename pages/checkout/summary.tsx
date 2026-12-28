@@ -1,3 +1,4 @@
+import { checkoutPageProps } from '../../utils/serverAuth';
 import { useContext, useEffect, useState } from 'react';
 import NextLink from 'next/link';
 import { useRouter } from 'next/router';
@@ -122,5 +123,7 @@ const SummaryPage = () => {
     </ShopLayout>
   )
 }
+
+export const getServerSideProps = checkoutPageProps('/checkout/summary');
 
 export default SummaryPage;
