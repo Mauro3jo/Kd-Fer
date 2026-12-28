@@ -21,7 +21,9 @@ export default NextAuth({
       async authorize(credentials) {
         // return { name: 'Juan', correo: 'juan@google.com', role: 'admin' };
 
-        return await dbUsers.checkUserEmailPassword( credentials!.email, credentials!.password );
+        const user = await dbUsers.checkUserEmailPassword(credentials?.email, credentials?.password);
+        // NextAuth requires an id; keep the existing _id in the shop session.
+        return user ? { ...user, id: String(user._id) } : null;
 
       }
     }),
@@ -75,7 +77,9 @@ export default NextAuth({
           break;
 
           case 'credentials':
-            token.user = user;
+            // Preserve the legacy application user payload, excluding the provider-only id.
+            const { id: providerId, ...shopUser } = user;
+            token.user = shopUser;
           break;
         }
 
@@ -88,10 +92,11 @@ export default NextAuth({
     async session({ session, token, user }){
       // console.log({ session, token, user });
 
-      session.accessToken = token.accessToken;
-      session.user = token.user as any;
-
-      return session;
+      return {
+        ...session,
+        accessToken: token.accessToken,
+        user: token.user as any,
+      };
     }
     
 

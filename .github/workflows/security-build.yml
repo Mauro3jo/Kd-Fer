@@ -46,6 +46,7 @@ jobs:
             /scripts/
             /.eslintrc.json
             /.gitignore
+            /middleware.ts
             /next-env.d.ts
             /next.config.js
             /package.json

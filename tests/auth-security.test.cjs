@@ -24,9 +24,9 @@ const cookieName = 'next-auth.session-token';
 let logCount = 0;
 const silentConsole = { log: () => { logCount++; }, warn: () => {}, error: () => {} };
 
-const user = { id: 'fixture-user', name: 'Synthetic user', email: 'fixture@example.invalid', role: 'client' };
-const admin = { ...user, id: 'fixture-admin', role: 'admin' };
-const oauthUser = { ...user, id: 'fixture-oauth-user' };
+const user = { _id: 'fixture-user', name: 'Synthetic user', email: 'fixture@example.invalid', role: 'client' };
+const admin = { ...user, _id: 'fixture-admin', role: 'admin' };
+const oauthUser = { ...user, _id: 'fixture-oauth-user' };
 let credentialCalls = 0;
 const dbUsers = {
   async checkUserEmailPassword(email, password) {
@@ -38,13 +38,6 @@ const dbUsers = {
     assert.equal(name, oauthUser.name);
     return oauthUser;
   },
-};
-class ResponseFixture {
-  constructor(body, init) { this.status = init.status; this.body = JSON.parse(body); }
-}
-const NextResponse = {
-  redirect: location => ({ kind: 'redirect', location }),
-  next: () => ({ kind: 'next' }),
 };
 function loadSource(file, overrides = {}) {
   const source = fs.readFileSync(path.join(root, file), 'utf8');
@@ -61,12 +54,13 @@ function loadSource(file, overrides = {}) {
     if (id === '../../../database') return { dbUsers };
     if (id === 'next-auth') return config => config;
     if (id === 'next-auth/jwt') return { getToken };
-    if (id === 'next/server') return { NextResponse };
+    if (id === 'next/server') return require(id);
+    if (id === './utils/returnPath') return loadSource('utils/returnPath.ts');
     if (allowedProviders.has(id)) return require(id);
     throw new Error('Unexpected dependency in isolated auth test: ' + id);
   }
-  const execute = vm.runInThisContext('(function(require,module,exports,process,console,Response){\n' + outputText + '\n})', { filename: file });
-  execute(requireFixture, module, module.exports, { env: syntheticEnv }, silentConsole, ResponseFixture);
+  const execute = vm.runInThisContext('(function(require,module,exports,process,console){\n' + outputText + '\n})', { filename: file });
+  execute(requireFixture, module, module.exports, { env: syntheticEnv }, silentConsole);
   return module.exports;
 }
 const request = (page, token, authorization) => ({
@@ -133,7 +127,7 @@ async function testCredentialInputs() {
       });
     }
     await check(name + ' preserves case-sensitive lookup, lower-case response, role and result', async () => {
-      assert.deepEqual(await call(email, password), expected);
+      assert.deepEqual(await call(email, password), name === 'Credentials callback' ? {...expected, id: expected._id} : expected);
       assert.deepEqual(events, [...lookup, ['compare']]);
     });
     await check(name + ' preserves wrong-password rejection', async () => {
@@ -162,14 +156,15 @@ async function run() {
   assert.equal(config.providers[1].options.clientId, syntheticEnv.GITHUB_ID);
   assert.equal(config.providers[2].options.clientId, syntheticEnv.GOOGLE_CLIENT_ID);
   assert.equal(config.providers[3].options.clientId, syntheticEnv.FACEBOOK_CLIENT_ID);
-  assert.equal(await credentials.authorize({ email: user.email, password: 'fixture-only-login-password' }), user);
+  const authenticatedUser = await credentials.authorize({ email: user.email, password: 'fixture-only-login-password' });
+  assert.deepEqual(authenticatedUser, {...user, id: user._id});
   assert.equal(await credentials.authorize({ email: user.email, password: 'wrong-fixture-password' }), null);
   assert.equal(await credentials.authorize({ email: 'absent@example.invalid', password: 'fixture-only-login-password' }), null);
   assert.equal(credentialCalls, 3);
-  const credentialToken = await config.callbacks.jwt({ token: {}, account: { type: 'credentials' }, user });
-  assert.equal(credentialToken.user, user);
+  const credentialToken = await config.callbacks.jwt({ token: {}, account: { type: 'credentials' }, user: authenticatedUser });
+  assert.deepEqual(credentialToken.user, user);
   const returnedSession = await config.callbacks.session({ session: {}, token: credentialToken });
-  assert.equal(returnedSession.user, user);
+  assert.deepEqual(returnedSession.user, user);
   assert.equal(returnedSession.user.role, 'client');
   const oauthToken = await config.callbacks.jwt({
     token: {}, account: { type: 'oauth', access_token: 'fixture-oauth-access' }, user: oauthUser,
@@ -178,48 +173,58 @@ async function run() {
   const oauthSession = await config.callbacks.session({ session: {}, token: oauthToken });
   assert.equal(oauthSession.accessToken, 'fixture-oauth-access');
   assert.equal(oauthSession.user, oauthUser);
-  assert.equal((await config.callbacks.jwt({ token: credentialToken })).user, user);
+  assert.deepEqual((await config.callbacks.jwt({ token: credentialToken })).user, user);
 
   const memberToken = await encode({ token: { user }, secret, maxAge: 3600 });
   const adminToken = await encode({ token: { user: admin }, secret, maxAge: 3600 });
   const expired = await encode({ token: { user: admin }, secret, maxAge: -60 });
   assert.equal((await decode({ token: memberToken, secret })).user.role, 'client');
-  assert.equal((await getToken({ req: request('/checkout', memberToken), secret })).user.id, user.id);
-  assert.equal((await getToken({ req: request('/checkout', null, 'Bearer ' + memberToken), secret })).user.id, user.id);
+  assert.equal((await getToken({ req: request('/checkout', memberToken), secret })).user._id, user._id);
+  assert.equal((await getToken({ req: request('/checkout', null, 'Bearer ' + memberToken), secret })).user._id, user._id);
   const edgeRequest = { ...request('/checkout'), cookies: new Map(), headers: new Headers({ authorization: 'Bearer ' + memberToken }) };
-  assert.equal((await getToken({ req: edgeRequest, secret })).user.id, user.id);
+  assert.equal((await getToken({ req: edgeRequest, secret })).user._id, user._id);
   assert.equal(await getToken({ req: request('/checkout', 'not-a-session'), secret }), null);
   assert.equal(await getToken({ req: request('/checkout', expired), secret }), null);
   assert.equal(await getToken({ req: request('/checkout'), secret }), null);
 
-  const adminMiddleware = loadSource('pages/admin/_middleware.ts').middleware;
-  const apiMiddleware = loadSource('pages/api/admin/_middleware.ts').middleware;
-  const checkoutMiddleware = loadSource('pages/checkout/_middleware.ts').middleware;
-  const hooksMiddleware = loadSource('hooks/_middleware.ts').middleware;
-  assert.deepEqual(await adminMiddleware(request('/admin')), { kind: 'redirect', location: '/auth/login?p=/admin' });
-  assert.deepEqual(await adminMiddleware(request('/admin', memberToken)), { kind: 'redirect', location: '/' });
-  assert.equal((await adminMiddleware(request('/admin', adminToken))).kind, 'next');
-  assert.equal((await apiMiddleware(request('/api/admin/products'))).status, 401);
-  assert.equal((await apiMiddleware(request('/api/admin/products', memberToken))).status, 401);
-  assert.equal((await apiMiddleware(request('/api/admin/products', 'not-a-session'))).status, 401);
-  assert.equal((await apiMiddleware(request('/api/admin/products', adminToken))).kind, 'next');
-  assert.equal((await apiMiddleware(request('/api/admin/products', null, 'Bearer not-a-session'))).status, 401);
+  const { NextRequest } = require('next/server');
+  const rootMiddleware = loadSource('middleware.ts');
+  assert.deepEqual(rootMiddleware.config.matcher, ['/admin/:path*', '/checkout/:path*']);
+  const middleware = rootMiddleware.middleware;
+  const edge = (pathname, token, authorization) => new NextRequest('http://localhost:9' + pathname, {
+    headers: { ...(token ? { cookie: `${cookieName}=${token}` } : {}), ...(authorization ? { authorization } : {}) },
+  });
+  const expectLogin = (response, p) => {
+    assert.equal(response.status, 307);
+    const location = new URL(response.headers.get('location'));
+    assert.equal(location.origin, 'http://localhost:9');
+    assert.equal(location.pathname, '/auth/login');
+    assert.equal(location.searchParams.get('p'), p);
+  };
+  const expectNext = response => assert.equal(response.headers.get('x-middleware-next'), '1');
+  expectLogin(await middleware(edge('/admin')), '/admin');
+  assert.equal(new URL((await middleware(edge('/admin', memberToken))).headers.get('location')).pathname, '/');
+  expectNext(await middleware(edge('/admin', adminToken)));
+  expectNext(await middleware(edge('/admin', null, 'Bearer ' + adminToken)));
   for (const role of ['super-user', 'SEO']) {
     const token = await encode({ token: { user: { ...user, role } }, secret });
-    assert.equal((await apiMiddleware(request('/api/admin/products', token))).kind, 'next');
-    assert.equal((await hooksMiddleware(request('/private', token))).kind, 'next');
-    assert.deepEqual(await adminMiddleware(request('/admin', token)), { kind: 'redirect', location: '/' });
+    assert.equal(new URL((await middleware(edge('/admin', token))).headers.get('location')).pathname, '/');
   }
-  assert.deepEqual(await checkoutMiddleware(request('/checkout/address')), { kind: 'redirect', location: '/auth/login?p=/checkout/address' });
-  assert.equal((await checkoutMiddleware(request('/checkout/address', memberToken))).kind, 'next');
-  assert.deepEqual(await checkoutMiddleware(request('/checkout/address', expired)), { kind: 'redirect', location: '/auth/login?p=/checkout/address' });
+  expectLogin(await middleware(edge('/checkout/address')), '/checkout/address');
+  expectNext(await middleware(edge('/checkout/address', memberToken)));
+  expectLogin(await middleware(edge('/checkout/address', expired)), '/checkout/address');
+  expectLogin(await middleware(edge('/admin/products/fixture?unused=1')), '/admin/products/fixture');
+  expectLogin(await middleware(edge('/admin', 'not-a-session')), '/admin');
+  expectLogin(await middleware(edge('/admin', null, 'Bearer malformed-token')), '/admin');
+  const malformed = await encode({ token: { user: [] }, secret });
+  assert.equal(new URL((await middleware(edge('/admin', malformed))).headers.get('location')).pathname, '/');
 
   // The local verification generates this fixture with the previous exact dependency.
   const legacyFixture = path.join(root, '.next', 'auth-legacy-jwt-fixture.txt');
   if (fs.existsSync(legacyFixture)) {
     const token = fs.readFileSync(legacyFixture, 'utf8').trim();
     assert.equal((await decode({ token, secret })).user.role, 'admin');
-    assert.equal((await adminMiddleware(request('/admin', token))).kind, 'next');
+    expectNext(await middleware(edge('/admin', token)));
     console.log('PASS previous-version synthetic session compatibility');
   }
   assert.equal(logCount, 0, 'Credentials must not be logged');
