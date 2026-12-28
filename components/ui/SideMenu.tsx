@@ -17,7 +17,7 @@ export const SideMenu = () => {
 
     const onSearchTerm = () => {
         if( searchTerm.trim().length === 0 ) return;
-        navigateTo(`/search/${ searchTerm }`);
+        navigateTo(`/search/${ encodeURIComponent(searchTerm) }`);
     }
 
     
@@ -101,7 +101,7 @@ export const SideMenu = () => {
                     : (
                         <ListItem 
                             button
-                            onClick={ () => navigateTo(`/auth/login?p=${ router.asPath }`) }
+                            onClick={ () => navigateTo(`/auth/login?p=${ encodeURIComponent(router.asPath) }`) }
                         >
                             <ListItemIcon>
                                 <VpnKeyOutlined/>

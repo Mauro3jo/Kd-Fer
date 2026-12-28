@@ -115,7 +115,7 @@ const LoginPage = () => {
 
                         <Grid item xs={12} display='flex' justifyContent='end'>
                             <NextLink 
-                                href={ router.query.p ? `/auth/register?p=${ router.query.p }`: '/auth/register' } 
+                                href={ router.query.p ? `/auth/register?p=${ encodeURIComponent(router.query.p.toString()) }`: '/auth/register' }
                                 passHref>
                                 <Link underline='always'>
                                     ¿No tienes cuenta?

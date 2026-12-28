@@ -18,7 +18,7 @@ export const Navbar = () => {
 
     const onSearchTerm = () => {
         if( searchTerm.trim().length === 0 ) return;
-        push(`/search/${ searchTerm }`);
+        push(`/search/${ encodeURIComponent(searchTerm) }`);
     }
 
     
