@@ -1,4 +1,5 @@
 import type { NextApiRequest, NextApiResponse } from 'next'
+import { canAccessAdminApi } from '../../../utils/serverAuth'
 import { db } from '../../../database'
 import { Order, Product, User } from '../../../models';
 
@@ -10,9 +11,10 @@ type Data = {
     numberOfProducts: number;
     productsWithNoInventory: number; // 0
     lowInventory: number; // productos con 10 o menos
-}
+} | { message: string }
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse<Data>) {
+    if (!(await canAccessAdminApi(req))) return res.status(401).json({ message: 'No autorizado' });
 
     await db.connect();
     

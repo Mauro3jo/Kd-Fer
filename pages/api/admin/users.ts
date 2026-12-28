@@ -1,4 +1,5 @@
 import type { NextApiRequest, NextApiResponse } from 'next'
+import { canAccessAdminApi } from '../../../utils/serverAuth'
 import { Types } from 'mongoose';
 import { db } from '../../../database';
 import { IUser } from '../../../interfaces';
@@ -8,7 +9,8 @@ type Data =
 | { message: string }
 | IUser[]
 
-export default function handler(req: NextApiRequest, res: NextApiResponse<Data>) {
+export default async function handler(req: NextApiRequest, res: NextApiResponse<Data>) {
+    if (!(await canAccessAdminApi(req))) return res.status(401).json({ message: 'No autorizado' });
 
 
     switch( req.method ) {

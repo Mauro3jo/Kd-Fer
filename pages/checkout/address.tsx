@@ -1,3 +1,4 @@
+import { checkoutPageProps } from '../../utils/serverAuth';
 import { useContext, useEffect } from 'react';
 import { useRouter } from 'next/router';
 import { Box, Button, FormControl, Grid, InputLabel, MenuItem, Select, TextField, Typography } from "@mui/material";
@@ -231,5 +232,7 @@ const AddressPage = () => {
 
 
 
+
+export const getServerSideProps = checkoutPageProps('/checkout/address');
 
 export default AddressPage

@@ -1,3 +1,4 @@
+import { adminDetailPath, adminPageRedirect } from '../../../utils/serverAuth';
 import { GetServerSideProps, NextPage } from 'next';
 
 import { Box, Card, CardContent, Divider, Grid, Typography, Chip } from '@mui/material';
@@ -131,6 +132,8 @@ const OrderPage: NextPage<Props> = ({ order }) => {
 export const getServerSideProps: GetServerSideProps = async ({ req, query }) => {
     
     const { id = '' } = query;
+    const authRedirect = await adminPageRedirect(req, adminDetailPath('/admin/orders', id));
+    if (authRedirect) return authRedirect;
     const order = await dbOrders.getOrderById( id.toString() );
 
     if ( !order ) {

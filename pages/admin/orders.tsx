@@ -1,3 +1,4 @@
+import { adminPageProps } from '../../utils/serverAuth';
 
 import { ConfirmationNumberOutlined } from '@mui/icons-material'
 import { Chip, Grid } from '@mui/material'
@@ -79,5 +80,7 @@ const OrdersPage = () => {
     </AdminLayout>
   )
 }
+
+export const getServerSideProps = adminPageProps('/admin/orders');
 
 export default OrdersPage

@@ -5,6 +5,12 @@ const fs = require('node:fs');
 const path = require('node:path');
 const ts = require('typescript');
 const { Types } = require('mongoose');
+require('next/dist/server/node-polyfill-fetch');
+const { encode } = require('next-auth/jwt');
+const authSecret = 'synthetic-api-input-test-secret';
+process.env.NEXTAUTH_SECRET = authSecret;
+process.env.NEXTAUTH_URL = 'http://127.0.0.1:9';
+let adminToken;
 
 const originalLoad = Module._load;
 const originalTs = Module._extensions['.ts'];
@@ -92,7 +98,9 @@ async function call(handler, method, body, query) {
         status(code) { this.code = code; return this; },
         json(data) { this.data = data; return this; }
     };
-    await handler({ method, body, query: query || {} }, response);
+    const protectedRoute = handler === adminUsers || handler === adminProducts;
+    const cookies = protectedRoute ? { 'next-auth.session-token': adminToken } : {};
+    await handler({ method, body, query: query || {}, cookies, headers: {} }, response);
     return response;
 }
 const event = name => events.find(item => item[0] === name);
@@ -244,6 +252,7 @@ test('admin update does not delete cloud images if database write fails', async 
 (async () => {
     let failures = 0;
     try {
+        adminToken = await encode({ token: { user: { _id: id, role: 'admin' } }, secret: authSecret, maxAge: 3600 });
         for (const [name, fn] of cases) {
             reset();
             try { await fn(); console.log('PASS ' + name); }

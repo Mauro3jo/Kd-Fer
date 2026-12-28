@@ -4,6 +4,11 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const ts = require('typescript');
+require('next/dist/server/node-polyfill-fetch');
+const { encode, getToken } = require('next-auth/jwt');
+const authSecret = 'synthetic-routing-test-secret';
+process.env.NEXTAUTH_SECRET = authSecret;
+process.env.NEXTAUTH_URL = 'http://127.0.0.1:9';
 const { getRouteRegex } = require('next/dist/shared/lib/router/utils/route-regex');
 const { getRouteMatcher } = require('next/dist/shared/lib/router/utils/route-matcher');
 const root = path.resolve(__dirname, '..');
@@ -43,6 +48,8 @@ function load(file, overrides = {}) {
     'next-auth/react': { getSession: async () => ({ user: 'synthetic' }) },
   };
   function fixtureRequire(id) {
+    if (id.endsWith('/utils/serverAuth')) return load('utils/serverAuth.ts');
+    if (id === 'next-auth/jwt') return { getToken };
     if (Object.prototype.hasOwnProperty.call(overrides, id)) return overrides[id];
     if (Object.prototype.hasOwnProperty.call(defaults, id)) return defaults[id];
     if (id === '../../utils/returnPath') return load('utils/returnPath.ts');
@@ -102,6 +109,8 @@ async function check(name, operation) {
   catch (error) { failed++; console.error('FAIL ' + name + ': ' + error.message); }
 }
 async function run() {
+  const adminToken = await encode({ token: { user: { role: 'admin' } }, secret: authSecret, maxAge: 3600 });
+  const adminReq = { cookies: { 'next-auth.session-token': adminToken }, headers: {} };
   for (const term of searchCases) {
     await check('Navbar search ' + JSON.stringify(term), () => {
       const fixture = searchFixture(term, true);
@@ -160,7 +169,7 @@ async function run() {
       assert.deepEqual(apiCalls, [{ url: '/admin/products', method: 'POST', data: form }]);
       assert.equal(routes.length, 1);
       checkedPath(routes[0], matchProduct, 'slug', slug);
-      const result = await productPage.getServerSideProps({ query: { slug: matchProduct(new URL(routes[0], origin).pathname).slug } });
+      const result = await productPage.getServerSideProps({ req: adminReq, query: { slug: matchProduct(new URL(routes[0], origin).pathname).slug } });
       assert.equal(result.props.product, form);
       const existing = { ...form, _id: 'fixture-id' };
       await submit(existing);
