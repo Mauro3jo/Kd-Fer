@@ -28,14 +28,14 @@ const database = {
 };
 const query = () => ({
   sort() { return this; }, select() { return this; }, populate() { return this; },
-  async lean() { return []; }, async count() { return 1; },
+  async lean() { return []; },
 });
 class Product {
   constructor() { events.push('model.new'); this.images = []; }
   static find() { events.push('product.find'); return query(); }
-  static async count() { return 1; }
+  static async countDocuments(filter) { events.push(['product.count', filter]); return filter.inStock === 0 ? 2 : filter.inStock ? 4 : 8; }
 }
-const models = { Product, Order: { find: query, count: async () => 1 }, User: { find: query } };
+const models = { Product, Order: { find: query, countDocuments: async filter => { events.push(['order.count', filter]); return filter.isPaid ? 3 : 5; } }, User: { find: query, countDocuments: async filter => { events.push(['user.count', filter]); return 6; } } };
 const formidable = { IncomingForm: class {
   parse(_req, callback) {
     events.push('multipart.parse');
@@ -151,6 +151,15 @@ async function run() {
         const response = await callApi(load('pages/api/admin/' + name + '.ts').default, request(auth, method));
         assert.equal(response.code, 200);
         assert.ok(events.includes(name === 'upload' ? 'cloudinary.upload' : 'db.connect'));
+        if (name === 'dashboard') {
+          assert.deepEqual(events.filter(event => Array.isArray(event) && event[0].endsWith('.count')), [
+            ['order.count', {}], ['order.count', { isPaid: true }],
+            ['user.count', { role: 'client' }], ['product.count', {}],
+            ['product.count', { inStock: 0 }], ['product.count', { inStock: { $lte: 10 } }],
+          ]);
+          assert.deepEqual(response.data, { numberOfOrders: 5, paidOrders: 3, numberOfClients: 6,
+            numberOfProducts: 8, productsWithNoInventory: 2, lowInventory: 4, notPaidOrders: 2 });
+        }
       });
     }
   }

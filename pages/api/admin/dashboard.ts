@@ -17,13 +17,6 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse<
     if (!(await canAccessAdminApi(req))) return res.status(401).json({ message: 'No autorizado' });
 
     await db.connect();
-    
-    // const numberOfOrders = await Order.count();
-    // const paidOrders = await Order.find({ isPaid: true }).count();
-    // const numberOfClients = await User.find({ role: 'client' }).count();
-    // const numberOfProducts = await Product.count();
-    // const productsWithNoInventory = await Product.find({ inStock: 0 }).count();
-    // const lowInventory = await Product.find({ inStock: { $lte: 10 } }).count();
     const [
         numberOfOrders,
         paidOrders,
@@ -32,12 +25,12 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse<
         productsWithNoInventory,
         lowInventory,
     ] = await Promise.all([
-        Order.count(),
-        Order.find({ isPaid: true }).count(),
-        User.find({ role: 'client' }).count(),
-        Product.count(),
-        Product.find({ inStock: 0 }).count(),
-        Product.find({ inStock: { $lte: 10 } }).count(),
+        Order.countDocuments({}),
+        Order.countDocuments({ isPaid: true }),
+        User.countDocuments({ role: 'client' }),
+        Product.countDocuments({}),
+        Product.countDocuments({ inStock: 0 }),
+        Product.countDocuments({ inStock: { $lte: 10 } }),
     ]);
 
     

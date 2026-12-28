@@ -35,6 +35,7 @@ const orderSchema = new Schema({
     transactionId: { type: String },
     
 }, {
+    strictQuery: true, // Preserve the existing Mongoose 6 query behavior.
     timestamps: true,
 })
 

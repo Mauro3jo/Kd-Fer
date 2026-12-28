@@ -16,6 +16,7 @@ const userSchema = new Schema({
         }
     }
 }, {
+    strictQuery: true, // Preserve the existing Mongoose 6 query behavior.
     timestamps: true,
 })
 
