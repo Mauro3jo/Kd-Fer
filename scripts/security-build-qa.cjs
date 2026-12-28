@@ -33,7 +33,7 @@ async function run() {
         await mongoose.connection.collection('products').insertOne({
             _id: new mongoose.Types.ObjectId('000000000000000000000001'),
             title: 'Synthetic build QA product', slug: 'kdfer-synthetic-product', description: 'Local fixture only',
-            images: ['https://example.invalid/synthetic.png'], inStock: 3, price: 42, sizes: ['M'], tags: ['synthetic'],
+            images: ['https://example.invalid/synthetic.png', 'https://example.invalid/synthetic2.png'], inStock: 3, price: 42, sizes: ['M'], tags: ['synthetic'],
             type: 'shirts', gender: 'unisex', createdAt: new Date('2025-01-01T00:00:00Z'), updatedAt: new Date('2025-01-01T00:00:00Z')
         });
         await mongoose.disconnect();
@@ -51,7 +51,7 @@ async function run() {
             PAYPAL_SECRET: 'synthetic', PAYPAL_OAUTH_URL: 'https://api-m.sandbox.paypal.com/v1/oauth2/token',
             PAYPAL_ORDERS_URL: 'https://api-m.sandbox.paypal.com/v2/checkout/orders', NEXT_PUBLIC_TAX_RATE: '0.21'
         }).filter(([, value]) => value !== undefined));
-        const child = spawn(process.execPath, [require.resolve('next/dist/bin/next'), 'build'], { cwd: root, env, stdio: 'inherit', windowsHide: true });
+        const child = spawn(process.execPath, [require.resolve('next/dist/bin/next'), 'build', '--webpack'], { cwd: root, env, stdio: 'inherit', windowsHide: true });
         const code = await new Promise((resolve, reject) => { child.once('error', reject); child.once('exit', resolve); });
         assert.equal(code, 0, 'Next build exit code');
         const manifest = JSON.parse(fs.readFileSync(path.join(root, '.next', 'prerender-manifest.json'), 'utf8'));

@@ -15,12 +15,10 @@ export const AdminNavbar = () => {
     return (
         <AppBar>
             <Toolbar>
-                <NextLink href='/' passHref>
-                    <Link display='flex' alignItems='center'>
+                <Link component={NextLink} href='/' display='flex' alignItems='center'>
                         <Typography variant='h6'>Teslo |</Typography>
                         <Typography sx={{ ml: 0.5 }}>Shop</Typography>
-                    </Link>  
-                </NextLink>
+                    </Link>
 
                 <Box flex={ 1 } />
 

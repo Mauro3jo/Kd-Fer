@@ -44,21 +44,23 @@ jobs:
             /utils/
             /tests/
             /scripts/
-            /.eslintrc.json
+            /eslint.config.mjs
             /.gitignore
-            /middleware.ts
+            /proxy.ts
             /next-env.d.ts
             /next.config.js
             /package.json
             /tsconfig.json
             /yarn.lock
           sparse-checkout-cone-mode: false
-      - name: Set up legacy-compatible Node.js
+      - name: Set up Node.js 24 LTS
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: '16.20.2'
+          node-version: '24.22.3'
       - name: Install locked dependencies without lifecycle scripts
         run: npm exec --yes --package=yarn@1.22.22 -- yarn install --frozen-lockfile --ignore-scripts --non-interactive
+      - name: Lint all checked-out code
+        run: node node_modules/eslint/bin/eslint.js .
       - name: Test direct API and SSR authorization with synthetic sessions
         env:
           KDFER_TEST_MONGO_PORT: '9'

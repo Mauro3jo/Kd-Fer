@@ -1,4 +1,4 @@
-import { FC } from 'react';
+import { FC, PropsWithChildren } from 'react';
 import { Box, Typography } from '@mui/material';
 import { AdminNavbar } from '../admin';
 
@@ -11,7 +11,7 @@ interface Props {
     icon?: JSX.Element;
 }
 
-export const AdminLayout:FC<Props> = ({ children, title, subTitle, icon }) => {
+export const AdminLayout:FC<PropsWithChildren<Props>> = ({ children, title, subTitle, icon }) => {
   return (
     <>
 

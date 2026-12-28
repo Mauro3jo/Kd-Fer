@@ -4,7 +4,6 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const ts = require('typescript');
-require('next/dist/server/node-polyfill-fetch');
 
 const root = path.resolve(__dirname, '..');
 const secret = 'synthetic-test-only-server-guard-secret';
@@ -52,7 +51,7 @@ function load(file) {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2019,
       jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true },
   });
-  const module = { exports: {} };
+  const fixtureModule = { exports: {} };
   function fixtureRequire(request) {
     if (request.endsWith('/utils/serverAuth')) return load('utils/serverAuth.ts');
     if (request.endsWith('/database')) return database;
@@ -69,8 +68,8 @@ function load(file) {
     throw new Error('Unexpected dependency in isolated server guard test: ' + request);
   }
   vm.runInThisContext('(function(require,module,exports){\n' + outputText + '\n})', { filename: file })(
-    fixtureRequire, module, module.exports);
-  return module.exports;
+    fixtureRequire, fixtureModule, fixtureModule.exports);
+  return fixtureModule.exports;
 }
 function request(token, method = 'GET', { authorization, denyBody = false } = {}) {
   const req = { method, cookies: token ? { [cookie]: token } : {}, headers: { authorization } };

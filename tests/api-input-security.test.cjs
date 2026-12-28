@@ -5,7 +5,6 @@ const fs = require('node:fs');
 const path = require('node:path');
 const ts = require('typescript');
 const { Types } = require('mongoose');
-require('next/dist/server/node-polyfill-fetch');
 const { encode } = require('next-auth/jwt');
 const authSecret = 'synthetic-api-input-test-secret';
 process.env.NEXTAUTH_SECRET = authSecret;

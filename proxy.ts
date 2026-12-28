@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getToken } from 'next-auth/jwt';
 import { safeReturnPath } from './utils/returnPath';
 
-export async function middleware(req: NextRequest) {
+export async function proxy(req: NextRequest) {
     const secret = process.env.NEXTAUTH_SECRET;
     const token = secret ? await getToken({ req, secret }).catch(() => null) : null;
     const pathname = req.nextUrl.pathname;
