@@ -4,6 +4,8 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const ts = require('typescript');
+// Next 12 bootstraps these fetch globals in Node and the Edge middleware runtime.
+require('next/dist/server/node-polyfill-fetch');
 const root = path.resolve(__dirname, '..');
 
 // Test-only process settings. Never load dotenv or an application database.
@@ -110,6 +112,8 @@ async function run() {
   assert.equal((await decode({ token: memberToken, secret })).user.role, 'client');
   assert.equal((await getToken({ req: request('/checkout', memberToken), secret })).user.id, user.id);
   assert.equal((await getToken({ req: request('/checkout', null, 'Bearer ' + memberToken), secret })).user.id, user.id);
+  const edgeRequest = { ...request('/checkout'), cookies: new Map(), headers: new Headers({ authorization: 'Bearer ' + memberToken }) };
+  assert.equal((await getToken({ req: edgeRequest, secret })).user.id, user.id);
   assert.equal(await getToken({ req: request('/checkout', 'not-a-session'), secret }), null);
   assert.equal(await getToken({ req: request('/checkout', expired), secret }), null);
   assert.equal(await getToken({ req: request('/checkout'), secret }), null);
