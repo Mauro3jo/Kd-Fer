@@ -1,0 +1,39 @@
+name: PayPal security checks
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout without environment files
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            /*
+            !/.env*
+          sparse-checkout-cone-mode: false
+      - name: Set up legacy-compatible Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '16.20.2'
+      - name: Install locked dependencies without lifecycle scripts
+        run: npm exec --yes --package=yarn@1.22.22 -- yarn install --frozen-lockfile --ignore-scripts --non-interactive
+      - name: Compile types without starting the application
+        run: node node_modules/typescript/bin/tsc --noEmit --incremental false
+      - name: Lint payment endpoint and test
+        run: node node_modules/eslint/bin/eslint.js pages/api/orders/pay.ts utils/paypalPayment.ts tests/paypalPayment.test.ts
+      - name: Test payment validation and ownership with mocks
+        run: |
+          node node_modules/typescript/bin/tsc --target ES2019 --module commonjs --moduleResolution node --esModuleInterop --skipLibCheck --strict --outDir "$RUNNER_TEMP/kdfer-paypal-test" tests/paypalPayment.test.ts
+          node "$RUNNER_TEMP/kdfer-paypal-test/tests/paypalPayment.test.js"
+      # Next production build is intentionally not run: static generation accesses a database.
