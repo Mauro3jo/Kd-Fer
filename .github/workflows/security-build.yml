@@ -69,6 +69,11 @@ jobs:
         env:
           KDFER_TEST_MONGO_PORT: '9'
         run: node -r ./scripts/qa-network-guard.cjs tests/routing-security.test.cjs
+      - name: Test real MongoDB persistence with synthetic fixtures only
+        env:
+          KDFER_QA_BUILD: '1'
+          KDFER_QA_MONGO_PORT: ${{ job.services.mongo.ports[27017] }}
+        run: node tests/mongoose-integration.test.cjs
       - name: Build with synthetic loopback MongoDB only
         env:
           KDFER_QA_BUILD: '1'
