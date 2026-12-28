@@ -1,6 +1,5 @@
 import type { NextApiRequest, NextApiResponse } from 'next'
 import { canAccessAdminApi } from '../../../utils/serverAuth'
-import { Types } from 'mongoose';
 import { db } from '../../../database';
 import { IUser } from '../../../interfaces';
 import { User } from '../../../models';
@@ -55,7 +54,7 @@ const updateUser = async(req: NextApiRequest, res: NextApiResponse<Data>) =>  {
     }
 
     await db.connect();
-    const user = await User.findOne({ _id: { $eq: new Types.ObjectId(userId) } });
+    const user = await User.findOne({ _id: { $eq: userId } });
 
     if ( !user ) {
         await db.disconnect();

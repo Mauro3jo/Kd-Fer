@@ -4,7 +4,6 @@ const Module = require('node:module');
 const fs = require('node:fs');
 const path = require('node:path');
 const ts = require('typescript');
-const { Types } = require('mongoose');
 const { encode } = require('next-auth/jwt');
 const authSecret = 'synthetic-api-input-test-secret';
 process.env.NEXTAUTH_SECRET = authSecret;
@@ -105,8 +104,7 @@ async function call(handler, method, body, query) {
 const event = name => events.find(item => item[0] === name);
 function noDB() { assert.equal(event('db.connect'), undefined, 'invalid data reached DB'); }
 function literalId(filter) {
-    assert.ok(filter._id.$eq instanceof Types.ObjectId);
-    assert.equal(filter._id.$eq.toHexString(), id);
+    assert.deepEqual(filter, { _id: { $eq: id } });
 }
 const cases = [];
 function test(name, fn) { cases.push([name, fn]); }
