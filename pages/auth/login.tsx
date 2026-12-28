@@ -115,13 +115,9 @@ const LoginPage = () => {
                         </Grid>
 
                         <Grid item xs={12} display='flex' justifyContent='end'>
-                            <NextLink 
-                                href={ router.query.p ? `/auth/register?p=${ encodeURIComponent(safeReturnPath(router.query.p)) }`: '/auth/register' }
-                                passHref>
-                                <Link underline='always'>
+                            <Link component={NextLink} href={ router.query.p ? `/auth/register?p=${ encodeURIComponent(safeReturnPath(router.query.p)) }`: '/auth/register' } underline='always'>
                                     ¿No tienes cuenta?
                                 </Link>
-                            </NextLink>
                         </Grid>
 
                        

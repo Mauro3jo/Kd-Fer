@@ -3,7 +3,7 @@ import { useState, useEffect } from 'react';
 import { PeopleOutline } from '@mui/icons-material'
 import useSWR from 'swr';
 
-import { DataGrid, GridColDef, GridValueGetterParams } from '@mui/x-data-grid';
+import { DataGrid, GridColDef, GridRenderCellParams } from '@mui/x-data-grid';
 import { Grid, Select, MenuItem } from '@mui/material';
 
 import { AdminLayout } from '../../components/layouts'
@@ -21,6 +21,8 @@ const UsersPage = () => {
 
     useEffect(() => {
       if (data) {
+          // Preserve the editable local copy when SWR refreshes its server data.
+          // eslint-disable-next-line react-hooks/set-state-in-effect
           setUsers(data);
       }
     }, [data])
@@ -58,7 +60,7 @@ const UsersPage = () => {
             field: 'role', 
             headerName: 'Rol', 
             width: 300,
-            renderCell: ({row}: GridValueGetterParams) => {
+            renderCell: ({row}: GridRenderCellParams) => {
                 return (
                     <Select
                         value={ row.role }

@@ -26,12 +26,10 @@ export const Navbar = () => {
     return (
         <AppBar>
             <Toolbar>
-                <NextLink href='/' passHref>
-                    <Link display='flex' alignItems='center'>
+                <Link component={NextLink} href='/' display='flex' alignItems='center'>
                         <Typography variant='h6'>KD |</Typography>
                         <Typography sx={{ ml: 0.5 }}>FER</Typography>
-                    </Link>  
-                </NextLink>
+                    </Link>
 
                 <Box flex={ 1 } />
 
@@ -87,15 +85,13 @@ export const Navbar = () => {
                     <SearchOutlined />
                 </IconButton>
 
-                <NextLink href="/cart" passHref>
-                    <Link>
+                <Link component={NextLink} href="/cart">
                         <IconButton>
                             <Badge badgeContent={ numberOfItems > 9 ? '+9': numberOfItems  } color="secondary">
                                 <ShoppingCartOutlined />
                             </Badge>
                         </IconButton>
                     </Link>
-                </NextLink>
 
 
                 <Button onClick={ toggleSideMenu }>

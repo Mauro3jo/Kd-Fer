@@ -1,4 +1,4 @@
-import { FC, useEffect, useReducer } from 'react';
+import { FC, PropsWithChildren, useEffect, useReducer } from 'react';
 import Cookie from 'js-cookie';
 import axios from 'axios';
 
@@ -31,7 +31,7 @@ const CART_INITIAL_STATE: CartState = {
 }
 
 
-export const CartProvider:FC = ({ children }) => {
+export const CartProvider:FC<PropsWithChildren> = ({ children }) => {
 
     const [state, dispatch] = useReducer( cartReducer , CART_INITIAL_STATE );
 

@@ -4,7 +4,6 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const ts = require('typescript');
-require('next/dist/server/node-polyfill-fetch');
 const { encode, getToken } = require('next-auth/jwt');
 const authSecret = 'synthetic-routing-test-secret';
 process.env.NEXTAUTH_SECRET = authSecret;
@@ -25,7 +24,7 @@ function load(file, overrides = {}) {
       target: ts.ScriptTarget.ES2019, esModuleInterop: true,
     },
   });
-  const module = { exports: {} };
+  const fixtureModule = { exports: {} };
   const defaults = {
     react: {
       useState: initial => [initial, () => {}], useContext: () => ({}),
@@ -56,8 +55,8 @@ function load(file, overrides = {}) {
     throw new Error('Unexpected dependency in isolated routing test: ' + id);
   }
   const fn = vm.runInThisContext('(function(require,module,exports,console,alert){\n' + outputText + '\n})', { filename: file });
-  fn(fixtureRequire, module, module.exports, { log: () => {} }, () => {});
-  return module.exports;
+  fn(fixtureRequire, fixtureModule, fixtureModule.exports, { log: () => {} }, () => {});
+  return fixtureModule.exports;
 }
 function elements(tree) {
   if (Array.isArray(tree)) return tree.flatMap(elements);
@@ -205,14 +204,14 @@ async function run() {
     const router = { query: { p: loginUrl.searchParams.get('p') } };
     const authOverrides = { 'next/router': { useRouter: () => router } };
     const login = load('pages/auth/login.tsx', authOverrides);
-    const registerUrl = new URL(find(login.default(), node => node.type === 'NextLink').props.href, origin);
+    const registerUrl = new URL(find(login.default(), node => node.type === 'Link' && node.props.component === 'NextLink').props.href, origin);
     assert.equal(registerUrl.pathname, '/auth/register');
     assert.deepEqual([...registerUrl.searchParams.keys()], ['p']);
     assert.equal(registerUrl.hash, '');
     assert.equal(registerUrl.searchParams.get('p'), destination);
     router.query.p = registerUrl.searchParams.get('p');
     const register = load('pages/auth/register.tsx', authOverrides);
-    const reloginUrl = new URL(find(register.default(), node => node.type === 'NextLink').props.href, origin);
+    const reloginUrl = new URL(find(register.default(), node => node.type === 'Link' && node.props.component === 'NextLink').props.href, origin);
     assert.equal(reloginUrl.pathname, '/auth/login');
     assert.deepEqual([...reloginUrl.searchParams.keys()], ['p']);
     assert.equal(reloginUrl.hash, '');
@@ -220,8 +219,8 @@ async function run() {
     assert.equal((await login.getServerSideProps({ req: {}, query: { p: destination } })).redirect.destination, destination);
     assert.equal((await register.getServerSideProps({ req: {}, query: { p: destination } })).redirect.destination, destination);
     router.query = {};
-    assert.equal(find(login.default(), node => node.type === 'NextLink').props.href, '/auth/register');
-    assert.equal(find(register.default(), node => node.type === 'NextLink').props.href, '/auth/login');
+    assert.equal(find(login.default(), node => node.type === 'Link' && node.props.component === 'NextLink').props.href, '/auth/register');
+    assert.equal(find(register.default(), node => node.type === 'Link' && node.props.component === 'NextLink').props.href, '/auth/login');
   });
   const validReturns = [
     '/', '/cart', '/checkout/address',
@@ -259,7 +258,7 @@ async function run() {
         const result = await page.getServerSideProps({ req: {}, query: returnRouter.query });
         assert.deepEqual(result, { redirect: { destination: expected, permanent: false } });
         assert.equal(new URL(result.redirect.destination, origin).origin, origin);
-        const target = new URL(find(page.default(), node => node.type === 'NextLink').props.href, origin);
+        const target = new URL(find(page.default(), node => node.type === 'Link' && node.props.component === 'NextLink').props.href, origin);
         assert.equal(target.origin, origin);
         assert.equal(target.pathname, otherPage);
         assert.equal(target.searchParams.get('p'), value ? expected : null);
@@ -270,7 +269,7 @@ async function run() {
       returnRouter.query = { p: 'https://other.invalid/return' };
       try {
         assert.deepEqual(await page.getServerSideProps({ req: {}, query: returnRouter.query }), { props: {} });
-        const target = new URL(find(page.default(), node => node.type === 'NextLink').props.href, origin);
+        const target = new URL(find(page.default(), node => node.type === 'Link' && node.props.component === 'NextLink').props.href, origin);
         assert.equal(target.pathname, otherPage);
         assert.equal(target.searchParams.get('p'), '/');
       } finally { session = { user: 'synthetic' }; }

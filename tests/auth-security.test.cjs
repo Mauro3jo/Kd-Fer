@@ -4,8 +4,6 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const ts = require('typescript');
-// Next 12 bootstraps these fetch globals in Node and the Edge middleware runtime.
-require('next/dist/server/node-polyfill-fetch');
 const root = path.resolve(__dirname, '..');
 
 // Test-only process settings. Never load dotenv or an application database.
@@ -44,7 +42,7 @@ function loadSource(file, overrides = {}) {
   const { outputText } = ts.transpileModule(source, {
     compilerOptions: { target: ts.ScriptTarget.ES2019, module: ts.ModuleKind.CommonJS, esModuleInterop: true },
   });
-  const module = { exports: {} };
+  const fixtureModule = { exports: {} };
   const allowedProviders = new Set([
     'next-auth/providers/github', 'next-auth/providers/google',
     'next-auth/providers/facebook', 'next-auth/providers/credentials',
@@ -60,8 +58,8 @@ function loadSource(file, overrides = {}) {
     throw new Error('Unexpected dependency in isolated auth test: ' + id);
   }
   const execute = vm.runInThisContext('(function(require,module,exports,process,console){\n' + outputText + '\n})', { filename: file });
-  execute(requireFixture, module, module.exports, { env: syntheticEnv }, silentConsole);
-  return module.exports;
+  execute(requireFixture, fixtureModule, fixtureModule.exports, { env: syntheticEnv }, silentConsole);
+  return fixtureModule.exports;
 }
 const request = (page, token, authorization) => ({
   page: { name: page },
@@ -188,9 +186,9 @@ async function run() {
   assert.equal(await getToken({ req: request('/checkout'), secret }), null);
 
   const { NextRequest } = require('next/server');
-  const rootMiddleware = loadSource('middleware.ts');
+  const rootMiddleware = loadSource('proxy.ts');
   assert.deepEqual(rootMiddleware.config.matcher, ['/admin/:path*', '/checkout/:path*']);
-  const middleware = rootMiddleware.middleware;
+  const middleware = rootMiddleware.proxy;
   const edge = (pathname, token, authorization) => new NextRequest('http://localhost:9' + pathname, {
     headers: { ...(token ? { cookie: `${cookieName}=${token}` } : {}), ...(authorization ? { authorization } : {}) },
   });
