@@ -53,6 +53,7 @@ const ProductsPage = () => {
         id: product._id,
         img: product.images[0],
         title: product.title,
+        slug: product.slug,
     }));
 
 
