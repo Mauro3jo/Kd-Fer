@@ -1,0 +1,65 @@
+name: Isolated production build QA
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build-fixture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      mongo:
+        image: mongo:8.0@sha256:409c6c0c62512e19f2b24460e17d5114ed147d555ef4b782d72c902cb816c81c
+        ports:
+          - 27017/tcp
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.adminCommand({ ping: 1 })'"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Checkout code only, no environment or seed data
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            /api/
+            /components/
+            /context/
+            /database/
+            !/database/seed-data.ts
+            /hooks/
+            /interfaces/
+            /models/
+            /pages/
+            /styles/
+            /themes/
+            /types/
+            /utils/
+            /tests/
+            /scripts/
+            /.eslintrc.json
+            /.gitignore
+            /next-env.d.ts
+            /next.config.js
+            /package.json
+            /tsconfig.json
+            /yarn.lock
+          sparse-checkout-cone-mode: false
+      - name: Set up legacy-compatible Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '16.20.2'
+      - name: Install locked dependencies without lifecycle scripts
+        run: npm exec --yes --package=yarn@1.22.22 -- yarn install --frozen-lockfile --ignore-scripts --non-interactive
+      - name: Build with synthetic loopback MongoDB only
+        env:
+          KDFER_QA_BUILD: '1'
+          KDFER_QA_MONGO_PORT: ${{ job.services.mongo.ports[27017] }}
+        run: node scripts/security-build-qa.cjs
