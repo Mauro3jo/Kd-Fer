@@ -26,6 +26,21 @@ async function run() {
         oauthUrl: live + '/v1/oauth2/token', ordersUrl: live + '/v2/checkout/orders',
     }), live);
 
+    const legacySandbox = 'https://api.sandbox.paypal.com';
+    const legacyLive = 'https://api.paypal.com';
+    const legacyConfigs = [
+        { ...config, oauthUrl: legacySandbox + '/v1/oauth2/token', ordersUrl: legacySandbox + '/v2/checkout/orders' },
+        { ...config, oauthUrl: legacySandbox + '/v1/oauth2/token', ordersUrl: ORIGIN + '/v2/checkout/orders/' },
+        { ...config, oauthUrl: ORIGIN + '/v1/oauth2/token', ordersUrl: legacySandbox + '/v2/checkout/orders/' },
+        { ...config, ordersUrl: ORIGIN + '/v2/checkout/orders/' },
+    ];
+    for (const legacy of legacyConfigs) assert.equal(trustedPayPalOrigin(legacy), ORIGIN);
+    const liveLegacyConfigs = [
+        { ...config, oauthUrl: legacyLive + '/v1/oauth2/token', ordersUrl: legacyLive + '/v2/checkout/orders' },
+        { ...config, oauthUrl: live + '/v1/oauth2/token', ordersUrl: legacyLive + '/v2/checkout/orders/' },
+    ];
+    for (const legacy of liveLegacyConfigs) assert.equal(trustedPayPalOrigin(legacy), live);
+
     const calls: Array<{ method: string; url: string; maxRedirects: number; timeout: number }> = [];
     const http = {
         async post(url: string, body: URLSearchParams, options: { maxRedirects: number; timeout: number; headers: Record<string, string> }) {
@@ -47,6 +62,15 @@ async function run() {
         { ...config, ordersUrl: live + '/v2/checkout/orders' },
         { ...config, ordersUrl: ORIGIN + '/unexpected' },
         { ...config, ordersUrl: ORIGIN + '/v2/checkout/orders?test=1' },
+        { ...config, ordersUrl: legacyLive + '/v2/checkout/orders' },
+        { ...config, oauthUrl: legacyLive + '/v1/oauth2/token', ordersUrl: legacySandbox + '/v2/checkout/orders' },
+        { ...config, oauthUrl: legacySandbox + '/v1/oauth2/token?test=1' },
+        { ...config, ordersUrl: legacySandbox + '/v2/checkout/orders#fragment' },
+        { ...config, ordersUrl: 'http://api.sandbox.paypal.com/v2/checkout/orders' },
+        { ...config, ordersUrl: 'https://api.sandbox.paypal.com:8443/v2/checkout/orders' },
+        { ...config, ordersUrl: 'https://api.sandbox.paypal.com.example.invalid/v2/checkout/orders' },
+        { ...config, ordersUrl: 'https://user@api.sandbox.paypal.com/v2/checkout/orders' },
+        { ...config, ordersUrl: legacySandbox + '/v2/checkout/orders//' },
         { ...config, clientId: '' },
     ]) {
         await assert.rejects(fetchPayPalOrder(http, invalidConfig, TX));
@@ -58,6 +82,17 @@ async function run() {
         { method: 'POST', url: ORIGIN + '/v1/oauth2/token', maxRedirects: 0, timeout: 10000 },
         { method: 'GET', url: ORIGIN + '/v2/checkout/orders/' + TX, maxRedirects: 0, timeout: 10000 },
     ]);
+
+    for (const [expectedOrigin, configs] of [[ORIGIN, legacyConfigs], [live, liveLegacyConfigs]] as const) {
+        for (const legacy of configs) {
+            calls.length = 0;
+            assert.deepEqual(await fetchPayPalOrder(http, legacy, TX), completed);
+            assert.deepEqual(calls, [
+                { method: 'POST', url: expectedOrigin + '/v1/oauth2/token', maxRedirects: 0, timeout: 10000 },
+                { method: 'GET', url: expectedOrigin + '/v2/checkout/orders/' + TX, maxRedirects: 0, timeout: 10000 },
+            ]);
+        }
+    }
 
     const invalidOAuthHttp = {
         ...http,
