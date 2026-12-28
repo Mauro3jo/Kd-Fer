@@ -42,7 +42,7 @@ function load(file, overrides = {}, env = { JWT_SECRET_SEED: seed }) {
   const { outputText } = ts.transpileModule(source, {
     compilerOptions: { target: ts.ScriptTarget.ES2019, module: ts.ModuleKind.CommonJS, esModuleInterop: true },
   });
-  const module = { exports: {} };
+  const fixtureModule = { exports: {} };
   function fixtureRequire(id) {
     if (Object.prototype.hasOwnProperty.call(overrides, id)) return overrides[id];
     if (id === 'jsonwebtoken') return jsonwebtoken;
@@ -50,8 +50,8 @@ function load(file, overrides = {}, env = { JWT_SECRET_SEED: seed }) {
     throw new Error('Unexpected dependency in isolated JWT test: ' + id);
   }
   const execute = vm.runInThisContext('(function(require,module,exports,process,console){\n' + outputText + '\n})', { filename: file });
-  execute(fixtureRequire, module, module.exports, { env }, silentConsole);
-  return module.exports;
+  execute(fixtureRequire, fixtureModule, fixtureModule.exports, { env }, silentConsole);
+  return fixtureModule.exports;
 }
 
 const jwt = load('utils/jwt.ts');

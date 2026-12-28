@@ -1,53 +1,37 @@
 import jwt from 'jsonwebtoken';
+import { createSecretKey } from 'node:crypto';
 
-
-export const signToken = ( _id: string, email: string ) => {
-
-    if ( !process.env.JWT_SECRET_SEED ) {
+const secretKey = () => {
+    const seed = process.env.JWT_SECRET_SEED;
+    if (!seed) {
         throw new Error('No hay semilla de JWT - Revisar variables de entorno');
     }
+    return createSecretKey(Buffer.from(seed, 'utf8'));
+};
 
-    return jwt.sign(
-        // payload
-        { _id, email },
+export const signToken = (_id: string, email: string) => {
+    return jwt.sign({ _id, email }, secretKey(), { algorithm: 'HS256', expiresIn: '30d' });
+};
 
-        // Seed
-        process.env.JWT_SECRET_SEED,
-
-        // Opciones
-        { expiresIn: '30d' }
-    )
-
-}
-
-
-
-export const isValidToken = ( token: string ):Promise<string> => {
-    if ( !process.env.JWT_SECRET_SEED ) {
-        throw new Error('No hay semilla de JWT - Revisar variables de entorno');
-    }
-
-    if ( token.length <= 10 ) {
+export const isValidToken = (token: string): Promise<string> => {
+    const key = secretKey();
+    if (typeof token !== 'string' || token.length <= 10) {
         return Promise.reject('JWT no es válido');
     }
 
-    return new Promise( (resolve, reject) => {
-
-        try {
-            jwt.verify( token, process.env.JWT_SECRET_SEED || '', (err, payload) => {
-                if ( err ) return reject('JWT no es válido');
-
-                const { _id } = payload as { _id: string };
-
-                resolve(_id);
-
-            })
-        } catch (error) {
-            reject('JWT no es válido');
+    try {
+        const payload = jwt.verify(token, key, { algorithms: ['HS256'] });
+        if (typeof payload !== 'object' || payload === null
+            || typeof payload._id !== 'string' || !/^[a-fA-F0-9]{24}$/.test(payload._id)
+            || typeof payload.email !== 'string'
+            || typeof payload.iat !== 'number' || !Number.isFinite(payload.iat)
+            || typeof payload.exp !== 'number' || !Number.isFinite(payload.exp)) {
+            return Promise.reject('JWT no es válido');
         }
 
-
-    })
-
-}
+        return Promise.resolve(payload._id);
+    } catch {
+        return Promise.reject('JWT no es válido');
+    }
+};
 
