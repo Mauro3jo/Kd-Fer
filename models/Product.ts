@@ -34,6 +34,7 @@ const productSchema = new Schema({
         default: 'women'
     }
 },{
+    strictQuery: true, // Preserve the existing Mongoose 6 query behavior.
     timestamps: true
 });
 
