@@ -283,6 +283,21 @@ async function run() {
     assert.equal(target.pathname, '/auth/login');
     assert.equal(target.searchParams.get('p'), '/');
   });
+  await check('admin product grid carries slug into both detail links', () => {
+    const fixture = { _id: 'fixture-product', slug: 'kdfer-synthetic-product', title: 'Synthetic', images: ['https://example.invalid/fixture.png'] };
+    const page = load('pages/admin/products.tsx', {
+      swr: () => ({ data: [fixture] }),
+      '@mui/x-data-grid': { DataGrid: 'DataGrid' },
+    });
+    const grid = find(page.default(), node => node.type === 'DataGrid');
+    const row = grid.props.rows[0];
+    assert.equal(row.slug, fixture.slug);
+    const imageLink = grid.props.columns.find(c => c.field === 'img').renderCell({ row });
+    assert.equal(imageLink.props.href, '/product/' + fixture.slug);
+    const editLink = grid.props.columns.find(c => c.field === 'title').renderCell({ row });
+    assert.equal(editLink.props.component, 'NextLink');
+    assert.equal(editLink.props.href, '/admin/products/' + fixture.slug);
+  });
   console.log('Routing regression: ' + passed + ' passed, ' + failed + ' failed');
   if (failed) process.exitCode = 1;
 }
