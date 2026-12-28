@@ -46,7 +46,7 @@ const NextResponse = {
   redirect: location => ({ kind: 'redirect', location }),
   next: () => ({ kind: 'next' }),
 };
-function loadSource(file) {
+function loadSource(file, overrides = {}) {
   const source = fs.readFileSync(path.join(root, file), 'utf8');
   const { outputText } = ts.transpileModule(source, {
     compilerOptions: { target: ts.ScriptTarget.ES2019, module: ts.ModuleKind.CommonJS, esModuleInterop: true },
@@ -57,6 +57,7 @@ function loadSource(file) {
     'next-auth/providers/facebook', 'next-auth/providers/credentials',
   ]);
   function requireFixture(id) {
+    if (Object.prototype.hasOwnProperty.call(overrides, id)) return overrides[id];
     if (id === '../../../database') return { dbUsers };
     if (id === 'next-auth') return config => config;
     if (id === 'next-auth/jwt') return { getToken };
@@ -77,7 +78,80 @@ const request = (page, token, authorization) => ({
   },
 });
 
+async function testCredentialInputs() {
+  const events = [];
+  const email = 'Fixture@Example.Invalid';
+  const password = 'synthetic-credential-password';
+  const storedUser = { _id: 'fixture-user-id', name: 'Fixture', role: 'client', password: 'synthetic-hash' };
+  let found = storedUser;
+  const actualDbUsers = loadSource('database/dbUsers.ts', {
+    './': { db: {
+      async connect() { events.push(['connect']); },
+      async disconnect() { events.push(['disconnect']); },
+    } },
+    '../models': { User: {
+      async findOne(filter) { events.push(['findOne', filter]); return found; },
+    } },
+    bcryptjs: {
+      compareSync(value, hash) {
+        assert.equal(typeof value, 'string');
+        assert.equal(hash, 'synthetic-hash');
+        events.push(['compare']);
+        return value === password;
+      },
+    },
+  });
+  // Exercise the real Credentials authorize callback using the actual helper and synthetic fixtures.
+  const config = loadSource('pages/api/auth/[...nextauth].ts', {
+    '../../../database': { dbUsers: actualDbUsers },
+  }).default;
+  const credentialProvider = config.providers[0].options;
+  const callers = [
+    ['database helper', (value, secret) => actualDbUsers.checkUserEmailPassword(value, secret)],
+    ['Credentials callback', (value, secret) => credentialProvider.authorize({ email: value, password: secret })],
+  ];
+  const badValues = [undefined, null, 42, false, [], [email], {}, { $ne: null }, ''];
+  let passed = 0;
+  let failed = 0;
+  async function check(name, operation) {
+    events.length = 0;
+    found = storedUser;
+    try { await operation(); passed++; }
+    catch (error) { failed++; console.error('FAIL ' + name + ': ' + error.message); }
+  }
+  const expected = { _id: storedUser._id, email: email.toLocaleLowerCase(), role: storedUser.role, name: storedUser.name };
+  const lookup = [['connect'], ['findOne', { email: { $eq: email } }], ['disconnect']];
+  for (const [name, call] of callers) {
+    for (const malformed of badValues) {
+      await check(name + ' rejects malformed email without DB or bcrypt', async () => {
+        assert.equal(await call(malformed, password), null);
+        assert.deepEqual(events, []);
+      });
+      await check(name + ' rejects malformed password without DB or bcrypt', async () => {
+        assert.equal(await call(email, malformed), null);
+        assert.deepEqual(events, []);
+      });
+    }
+    await check(name + ' preserves case-sensitive lookup, lower-case response, role and result', async () => {
+      assert.deepEqual(await call(email, password), expected);
+      assert.deepEqual(events, [...lookup, ['compare']]);
+    });
+    await check(name + ' preserves wrong-password rejection', async () => {
+      assert.equal(await call(email, 'wrong-synthetic-password'), null);
+      assert.deepEqual(events, [...lookup, ['compare']]);
+    });
+    await check(name + ' preserves absent-user rejection before bcrypt', async () => {
+      found = null;
+      assert.equal(await call(email, password), null);
+      assert.deepEqual(events, lookup);
+    });
+  }
+  console.log('Credentials input regression: ' + passed + ' passed, ' + failed + ' failed');
+  assert.equal(failed, 0);
+}
+
 async function run() {
+  await testCredentialInputs();
   const config = loadSource('pages/api/auth/[...nextauth].ts').default;
   assert.deepEqual(config.providers.map(provider => provider.id), ['credentials', 'github', 'google', 'facebook']);
   const credentials = config.providers[0].options;

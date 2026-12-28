@@ -5,10 +5,14 @@ import { db } from './';
 
 
 
-export const checkUserEmailPassword = async( email: string, password: string ) => {
+export const checkUserEmailPassword = async( email: unknown, password: unknown ) => {
+
+    if (typeof email !== 'string' || email.length === 0 || typeof password !== 'string' || password.length === 0) {
+        return null;
+    }
 
     await db.connect();
-    const user = await User.findOne({ email });
+    const user = await User.findOne({ email: { $eq: email } });
     await db.disconnect();
 
     if ( !user ) {
